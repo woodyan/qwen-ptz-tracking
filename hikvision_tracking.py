@@ -348,4 +348,3 @@ def track(credentials, cancel, report):
                    position=position, reacquired=reacquired)
     finally:
         stream.close()
-

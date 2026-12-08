@@ -99,4 +99,3 @@ class HikvisionPTZ:
 def describe(position):
     pan, tilt, zoom = position
     return f"水平 {pan / 10:.1f}°，俯仰 {tilt / 10:.1f}°，变焦读数 {zoom}"
-

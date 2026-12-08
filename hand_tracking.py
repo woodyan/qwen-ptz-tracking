@@ -347,4 +347,3 @@ def track_hand(credentials, cancel, report):
                           frame_to_ack_ms=timing(frame_to_acked))
     finally:
         stream.close()
-
