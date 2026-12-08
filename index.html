@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>千问本地指令台</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: dark;
+  font: 16px/1.65 "Segoe UI", "Microsoft YaHei", sans-serif;
+  background: #0b111a;
+  color: #edf3f8;
+  --muted: #9bafbe;
+  --line: #263847;
+  --accent: #76e1c3;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 50% 0%, #17303b 0, transparent 49rem), #0b111a;
+}
+.shell {
+  width: min(100%, 990px);
+  margin-inline: auto;
+  padding: clamp(28px, 7vh, 78px) clamp(16px, 5vw, 48px) 30px;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-bottom: 23px;
+}
+h1 {
+  font-size: clamp(25px, 4.6vw, 40px);
+  line-height: 1.25;
+  letter-spacing: -.04em;
+  margin: 0 0 5px;
+}
+p { margin: 0; }
+.model, .tips, .meta { color: var(--muted); }
+.model { font-size: .875rem; }
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  padding: 5px 11px;
+  border: 1px solid #4c4437;
+  border-radius: 999px;
+  color: #ecc892;
+  background: #392d2226;
+  font-size: .875rem;
+  white-space: nowrap;
+}
+.status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.status[data-state="ready"] {
+  color: #a4efd5;
+  border-color: #325a52;
+  background: #17393280;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: clamp(400px, 68vh, 690px);
+  overflow: hidden;
+  background: #101a24;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 25px 80px #04091060, inset 0 1px #ffffff06;
+}
+#messages {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: clamp(16px, 4vw, 32px);
+  overflow: auto;
+  scrollbar-color: #385360 transparent;
+}
+.empty {
+  margin: auto;
+  color: var(--muted);
+  text-align: center;
+}
+.empty strong {
+  display: block;
+  color: #ecf3f7;
+  font-size: clamp(1.125rem, 3vw, 1.4rem);
+  font-weight: 650;
+}
+.empty-mark {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 19px;
+  color: var(--accent);
+  background: linear-gradient(145deg, #21443f, #162a32);
+  border: 1px solid #3b625d;
+  border-radius: 17px;
+}
+.empty-mark::after {
+  content: "✦";
+  font-size: 27px;
+  line-height: 1;
+}
+.message {
+  align-self: flex-start;
+  max-width: min(82%, 680px);
+  border: 1px solid #2c3e4c;
+  border-radius: 4px 15px 15px;
+  background: #192632;
+  padding: 11px 15px;
+  overflow-wrap: anywhere;
+}
+.message.user {
+  align-self: flex-end;
+  border-color: #31564f;
+  border-radius: 15px 4px 15px 15px;
+  background: #1a3935;
+}
+.message.error { color: #ffd6b9; }
+.label {
+  margin-bottom: 2px;
+  color: #a9c2d0;
+  font-size: .875rem;
+  font-weight: 650;
+}
+.user .label { color: #a5dfca; }
+.content { white-space: pre-wrap; }
+.meta {
+  display: block;
+  margin-top: 7px;
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+}
+form {
+  flex-shrink: 0;
+  padding: 16px clamp(12px, 3vw, 25px) 13px;
+  border-top: 1px solid var(--line);
+  background: #131f2a;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: end;
+  gap: 10px;
+}
+textarea, button { font: inherit; border-radius: 12px; }
+textarea {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  min-height: 54px;
+  max-height: 180px;
+  resize: vertical;
+  padding: 13px 14px;
+  border: 1px solid #3b4f5e;
+  background: #0e1720;
+  color: #f3f7f9;
+}
+textarea::placeholder { color: #92a8b8; }
+button {
+  min-height: 54px;
+  min-inline-size: 96px;
+  padding-inline: 18px;
+  border: 1px solid #8ce9d0;
+  background: #76e1c3;
+  color: #102b27;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+button:hover:enabled { background: #a0efd8; }
+button:active:enabled { background: #63c9ad; }
+button:disabled { opacity: .65; cursor: wait; }
+textarea:focus-visible, button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.tips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 9px;
+  font-size: .8125rem;
+}
+kbd {
+  padding: 1px 5px;
+  border: 1px solid #374a58;
+  border-radius: 4px;
+  color: #c9dbe4;
+  font: inherit;
+}
+.camera {
+  margin-bottom: 16px;
+  padding: 11px 15px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #131f2a;
+  font-size: .875rem;
+}
+.camera-bar, .camera-fields {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 13px;
+}
+.camera-bar label { display: inline-flex; align-items: center; gap: 7px; }
+.camera-bar input { accent-color: var(--accent); }
+.camera-bar summary { cursor: pointer; color: #a4efd5; }
+.camera-panel form { padding: 10px 0 0; border: 0; }
+.camera-fields input {
+  min-width: 0;
+  width: min(100%, 180px);
+  padding: 7px 9px;
+  font: inherit;
+  border: 1px solid #3b4f5e;
+  border-radius: 8px;
+  background: #0e1720;
+}
+.camera button { min-height: 36px; min-inline-size: 68px; padding-inline: 11px; }
+#camera-state, #camera-feedback { color: var(--muted); }
+#camera-feedback:not(:empty) { margin-top: 5px; }
+.tracking-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 7px; }
+.tracking-bar[hidden] { display: none; }
+#tracking-message { color: #b4e3d4; }
+@media (max-width: 480px) {
+  .shell { padding-top: 22px; }
+  header { gap: 11px; margin-bottom: 16px; }
+  .panel { border-radius: 16px; }
+  .message { max-width: 94%; }
+  .row { gap: 8px; }
+  button { min-inline-size: 78px; padding-inline: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}
+</style>
+</head>
+<body>
+<main class="shell">
+<header>
+<div><h1>千问本地指令台</h1><p class="model">Qwen3.6-35B-A3B · 本机推理</p></div>
+<p id="status" class="status" role="status">检查模型连接</p>
+</header>
+<section class="camera" aria-label="海康摄像头">
+<div class="camera-bar">
+<label><input id="use-camera" type="checkbox" disabled>查看海康画面</label>
+<label><input id="control-ptz" type="checkbox" disabled>控制云台</label>
+<span id="camera-state" role="status">摄像头未连接</span>
+<details class="camera-panel" id="camera-panel">
+<summary>摄像头设置</summary>
+<form id="camera-form" autocomplete="off">
+<div class="camera-fields">
+<input id="camera-username" type="text" maxlength="128" aria-label="设备账号" placeholder="账号" value="admin" required>
+<input id="camera-password" type="password" maxlength="512" aria-label="设备密码" placeholder="设备密码" required>
+<button id="camera-connect" type="submit">连接</button>
+<button id="camera-disconnect" type="button" disabled>断开</button>
+</div>
+</form>
+</details>
+</div>
+<p id="camera-feedback" role="status"></p>
+<div class="tracking-bar" id="tracking-bar" hidden>
+  <p id="tracking-message" role="status"></p>
+  <button id="stop-tracking" type="button" hidden>停止跟踪</button>
+</div>
+</section>
+<section class="panel" aria-label="本地对话">
+<div id="messages" role="log" aria-label="消息"><div id="empty" class="empty"><span class="empty-mark" aria-hidden="true"></span><strong>输入一条指令</strong></div></div>
+<form id="composer">
+<div class="row">
+<textarea id="prompt" name="prompt" rows="1" maxlength="2000" placeholder="例如：当前画面里的红门在哪里？" aria-label="输入指令" aria-describedby="keys" required></textarea>
+<button id="send" type="submit">发送</button>
+</div>
+<p id="keys" class="tips"><span><kbd>Enter</kbd> 发送</span><span><kbd>Shift</kbd> + <kbd>Enter</kbd> 换行</span></p>
+</form>
+</section>
+</main>
+<script>
+const statusText = document.querySelector('#status');
+const messages = document.querySelector('#messages');
+const promptField = document.querySelector('#prompt');
+const composer = document.querySelector('#composer');
+const send = document.querySelector('#send');
+const cameraToggle = document.querySelector('#use-camera');
+const ptzToggle = document.querySelector('#control-ptz');
+const visionExample = promptField.placeholder;
+function showInputMode() {
+  promptField.placeholder = ptzToggle.checked ? '例如：跟踪我的手部位置，让手一直在屏幕中心' : visionExample;
+  cameraToggle.disabled = !cameraConnected;
+}
+ptzToggle.addEventListener('change', showInputMode);
+const cameraState = document.querySelector('#camera-state');
+const cameraForm = document.querySelector('#camera-form');
+const cameraPassword = document.querySelector('#camera-password');
+const cameraConnect = document.querySelector('#camera-connect');
+const cameraDisconnect = document.querySelector('#camera-disconnect');
+const cameraFeedback = document.querySelector('#camera-feedback');
+let busy = false;
+let cameraConnected = false;
+let cameraPending = false;
+const trackingBar = document.querySelector('#tracking-bar');
+const trackingMessage = document.querySelector('#tracking-message');
+const stopTracking = document.querySelector('#stop-tracking');
+
+function showTracking(tracking) {
+  const phase = tracking?.phase;
+  trackingBar.hidden = !phase || phase === 'idle';
+  stopTracking.hidden = !['selecting', 'tracking', 'searching'].includes(phase);
+  const isHand = tracking?.target === 'hand';
+  const count = Number.isInteger(tracking?.frames) ? ' 已处理 ' + tracking.frames +
+                ' 帧，' + (isHand ? '发出 ' : '确认转动 ') + tracking.corrections +
+                (isHand ? ' 次修正。' : ' 次。') : '';
+  const speed = isHand && Number.isFinite(tracking.detection_ms) ?
+                ' 检测中位 ' + tracking.detection_ms + ' ms。' : '';
+  const recovered = tracking?.reacquired ? ' 已找回 ' + tracking.reacquired + ' 次。' : '';
+  const searches = isHand && tracking.search_moves ?
+                   ' 出画后沿向修正 ' + tracking.search_moves + ' 次。' : '';
+  const zoom = isHand && Number.isFinite(tracking.zoom) ?
+               ' 变焦读数 ' + tracking.zoom + '，自动调整 ' + tracking.zoom_moves + ' 次。' : '';
+  trackingMessage.textContent = (tracking?.message || '') + count + recovered + searches + zoom + speed;
+}
+
+stopTracking.addEventListener('click', async () => {
+  stopTracking.disabled = true;
+  try {
+    const response = await fetch('/api/camera/stop-tracking', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'
+    });
+    if (!response.ok) throw new Error();
+    trackingMessage.textContent = (await response.json()).reply;
+  } catch {
+    trackingMessage.textContent = '停止请求失败，请重试。';
+  } finally {
+    stopTracking.disabled = false;
+    updateStatus();
+  }
+});
+
+function showCamera(connected) {
+  if (connected !== cameraConnected) cameraToggle.checked = connected;
+  cameraConnected = connected;
+  ptzToggle.disabled = !connected;
+  if (!connected) ptzToggle.checked = false;
+  showInputMode();
+  cameraDisconnect.disabled = !connected || cameraPending;
+  cameraState.textContent = connected ? '海康已连接' : '摄像头未连接';
+}
+
+async function configureCamera(endpoint, body) {
+  if (cameraPending) return;
+  cameraPending = true;
+  cameraConnect.disabled = true;
+  cameraDisconnect.disabled = true;
+  cameraFeedback.textContent = endpoint === 'connect' ? '正在验证实时流…' : '';
+  try {
+    const response = await fetch('/api/camera/' + endpoint, {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    showCamera(data.camera_connected);
+    cameraFeedback.textContent = '';
+    document.querySelector('#camera-panel').open = false;
+  } catch (error) {
+    cameraFeedback.textContent = error.message || '摄像头请求失败。';
+  } finally {
+    cameraPending = false;
+    cameraConnect.disabled = false;
+    cameraDisconnect.disabled = !cameraConnected;
+  }
+}
+
+cameraForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const body = {username:document.querySelector('#camera-username').value,
+                password:cameraPassword.value};
+  cameraPassword.value = '';
+  configureCamera('connect', body);
+});
+cameraDisconnect.addEventListener('click', () => configureCamera('disconnect', {}));
+
+async function updateStatus() {
+  try {
+    const response = await fetch('/api/status');
+    if (!response.ok) throw new Error();
+    const {state, camera_connected, tracking} = await response.json();
+    showTracking(tracking);
+    if (!cameraPending) showCamera(camera_connected === true);
+    statusText.dataset.state = state;
+    statusText.textContent = {ready:'模型已连接', starting:'模型正在启动', offline:'模型未连接'}[state];
+  } catch {
+    statusText.dataset.state = 'offline';
+    statusText.textContent = '模型未连接';
+    if (!cameraPending) showCamera(false);
+  }
+}
+
+function addMessage(kind, label, value) {
+  document.querySelector('#empty')?.remove();
+  const item = document.createElement('article');
+  item.className = 'message ' + kind;
+  const title = document.createElement('p');
+  title.className = 'label';
+  title.textContent = label;
+  const content = document.createElement('p');
+  content.className = 'content';
+  content.textContent = value;
+  item.append(title, content);
+  messages.append(item);
+  messages.scrollTop = messages.scrollHeight;
+  return {item, content};
+}
+
+promptField.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+    event.preventDefault();
+    if (!busy && promptField.value.trim()) composer.requestSubmit();
+  }
+});
+
+composer.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const prompt = promptField.value.trim();
+  if (busy || !prompt) return;
+  busy = true;
+  send.disabled = true;
+  send.textContent = '处理中';
+  promptField.value = '';
+  addMessage('user', '你', prompt);
+  const controlPtz = ptzToggle.checked;
+  const useCamera = cameraToggle.checked;
+  const pending = controlPtz ? '正在理解请求…' :
+                  useCamera ? '正在读取海康画面…' : '正在生成回复…';
+  const reply = addMessage('assistant', '千问', pending);
+  try {
+    const response = await fetch('/api/chat', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt, use_camera:useCamera, control_ptz:controlPtz})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    reply.content.textContent = data.reply;
+    const stats = [data.elapsed.toFixed(2) + ' 秒'];
+    if (data.used_camera) stats.unshift('海康实时画面');
+    if (data.used_ptz) stats.unshift('海康云台回读');
+    if (Number.isFinite(data.tokens_per_second)) stats.push(data.tokens_per_second.toFixed(1) + ' token/s');
+    else if (Number.isFinite(data.tokens)) stats.push(data.tokens + ' tokens');
+    const meta = document.createElement('small');
+    meta.className = 'meta';
+    meta.textContent = stats.join(' · ');
+    reply.item.append(meta);
+  } catch (error) {
+    reply.item.classList.add('error');
+    reply.content.textContent = error.message || '请求失败，请重试。';
+    if (!promptField.value) promptField.value = prompt;
+  } finally {
+    busy = false;
+    send.disabled = false;
+    send.textContent = '发送';
+    promptField.focus();
+    messages.scrollTop = messages.scrollHeight;
+    updateStatus();
+  }
+});
+updateStatus();
+setInterval(updateStatus, 1500);
+</script>
+</body>
+</html>
